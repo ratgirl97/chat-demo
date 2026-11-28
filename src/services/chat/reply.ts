@@ -300,6 +300,7 @@ export const getContextRounds = (history: Message[]): [UserMessage, AssistantMes
  * 把会话转成请求的 messages：只保留「提问 + 有回答的回复」成对的轮次，最后接上本轮提问。
  * 失败或没有回答的轮次不进上下文。续写时末尾再带上本轮 assistant。
  */
+/*
 export const toRequestMessages = (
   history: Message[],
   question: UserMessage,
@@ -329,6 +330,36 @@ export const toRequestMessages = (
   if (prefix?.prefix) {
     const assistant = toAssistantParam(prefix, true, thinking)
     // 没有非空白正文或有效思考时直接重发原问题，避免服务端拒绝空 Prefill。
+    if (
+      assistant.content.some(
+        (block) =>
+          (block.type === 'text' && block.text.trim()) ||
+          (block.type === 'thinking' && block.thinking.trim())
+      )
+    ) {
+      messages.push(assistant)
+    }
+  }
+  return messages
+} */
+
+export const toRequestMessages = (
+  history: Message[],
+  question: UserMessage,
+  prefix?: AssistantMessage,
+  thinking = prefix?.thinking ?? false,
+  _latestReminder?: string
+): MessageParam[] => {
+  const messages: MessageParam[] = []
+  for (const [user, reply] of getContextRounds(history)) {
+    if (!user.content && toFileBlocks(user.files).length === 0) {
+      continue
+    }
+    messages.push(toUserParam(user), toAssistantParam(reply))
+  }
+  messages.push(toUserParam(question))
+  if (prefix?.prefix) {
+    const assistant = toAssistantParam(prefix, true, thinking)
     if (
       assistant.content.some(
         (block) =>
